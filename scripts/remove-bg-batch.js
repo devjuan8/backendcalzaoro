@@ -5,6 +5,10 @@
  * Desde backendcalzaoro:
  *   node scripts/remove-bg-batch.js --limit=3
  *   node scripts/remove-bg-batch.js
+ *
+ * sharp y @imgly/background-removal-node se instalan solo en esta máquina.
+ * No van en package.json: en Vercel onnxruntime-node rompe el deploy.
+ *   npm install --no-save sharp@0.32.6 @imgly/background-removal-node@1.4.5
  */
 const fs = require('fs');
 const path = require('path');
