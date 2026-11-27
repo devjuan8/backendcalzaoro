@@ -1,13 +1,68 @@
 const Producto = require('../models/Producto');
+const mongoose = require('mongoose');
 const multer = require('multer');
 const storage = multer.memoryStorage();
 const upload = multer({ storage });
 const { uploadFile } = require('../services/s3Service');
 
-// Listar productos
+function textoFlexible(valor) {
+  const mapa = { a: '[aáàäâ]', e: '[eéèëê]', i: '[iíìïî]', o: '[oóòöô]', u: '[uúùüû]', n: '[nñ]' };
+  const limpio = String(valor || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const patron = limpio.replace(/[aeiounáéíóúüñ]/gi, (ch) => {
+    const base = ch.toLowerCase().normalize('NFD')[0];
+    return mapa[base] || ch;
+  });
+  return new RegExp(patron, 'i');
+}
+
+// Listar productos. Sin ?page la tienda recibe el arreglo completo.
+// Con ?page el admin recibe una página ya filtrada.
 exports.obtenerProductos = async (req, res) => {
-  const productos = await Producto.find().populate('categoria').sort({ createdAt: -1 });
-  res.json(productos);
+  try {
+    const { page, limit, q, categoria, estado, oferta } = req.query;
+    const filtro = {};
+
+    if (q && String(q).trim()) {
+      const rx = textoFlexible(q);
+      filtro.$or = [{ nombre: rx }, { referencia: rx }, { descripcion: rx }];
+    }
+    if (categoria && mongoose.Types.ObjectId.isValid(categoria)) {
+      filtro.categoria = categoria;
+    }
+    if (estado === 'activos') filtro.activa = true;
+    if (estado === 'inactivos') filtro.activa = false;
+    if (oferta === 'oferta') filtro.esOferta = true;
+    if (oferta === 'sin') filtro.esOferta = false;
+
+    const consulta = Producto.find(filtro).populate('categoria').sort({ createdAt: -1 });
+
+    if (page === undefined) {
+      const productos = await consulta;
+      return res.json(productos);
+    }
+
+    const pagina = Math.max(1, parseInt(page, 10) || 1);
+    const porPagina = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+    const [total, productos, totalGlobal, activos, enOferta] = await Promise.all([
+      Producto.countDocuments(filtro),
+      consulta.skip((pagina - 1) * porPagina).limit(porPagina),
+      Producto.countDocuments(),
+      Producto.countDocuments({ activa: true }),
+      Producto.countDocuments({ esOferta: true }),
+    ]);
+
+    res.json({
+      productos,
+      total,
+      page: pagina,
+      limit: porPagina,
+      pages: Math.max(1, Math.ceil(total / porPagina) || 1),
+      resumen: { total: totalGlobal, activos, oferta: enOferta },
+    });
+  } catch (e) {
+    console.error('Error al listar productos:', e);
+    res.status(500).json({ error: 'Error al listar productos' });
+  }
 };
 
 // Crear producto
