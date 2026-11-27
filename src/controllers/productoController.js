@@ -103,9 +103,13 @@ exports.crearProducto = [
 
 // Obtener producto por ID
 exports.obtenerProducto = async (req, res) => {
-  const prod = await Producto.findById(req.params.id).populate('categoria');
-  if (!prod) return res.status(404).json({ error: 'No encontrado' });
-  res.json(prod);
+  try {
+    const prod = await Producto.findById(req.params.id).populate('categoria');
+    if (!prod) return res.status(404).json({ error: 'No encontrado' });
+    res.json(prod);
+  } catch (e) {
+    res.status(404).json({ error: 'No encontrado' });
+  }
 };
 
 // Actualizar producto
