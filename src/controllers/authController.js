@@ -9,7 +9,7 @@ exports.login = async (req, res) => {
   const esValido = await usuario.compararPassword(password);
   if (!esValido) return res.status(400).json({ error: 'Contraseña incorrecta' });
 
-  const token = jwt.sign({ id: usuario._id }, process.env.JWT_SECRET, { expiresIn: '1d' });
+  const token = jwt.sign({ id: usuario._id }, process.env.JWT_SECRET, { expiresIn: '6h' });
   res.json({ token });
 };
 exports.validateToken = (req, res) => {
